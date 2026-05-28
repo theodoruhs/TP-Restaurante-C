@@ -1,0 +1,483 @@
+
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+
+
+typedef struct{
+
+    int hora;
+    int minuto;
+
+}Hora; 
+
+typedef struct{
+    
+    int dia;
+    int mes;
+    int ano; 
+
+}Data; 
+
+typedef struct{
+
+    int id;
+    char* nome;
+    char* cidade; 
+    int capacidade;
+    double avaliacao;
+
+    int n_tipos_de_cozinha;
+    char** tipos_de_cozinha; 
+    int faixa_preco; 
+
+    Hora horario_abertura;
+    Hora horario_fechamento; 
+
+    Data data_abertura;
+    bool aberto; 
+
+}Restaurante; 
+
+typedef struct{
+
+    int tamanho; 
+    Restaurante** restaurantes; 
+
+
+}Colecao_restaurantes; 
+
+//NOVO - Struct pilha
+
+
+
+typedef struct{
+
+    int topo;
+    Restaurante** array; 
+
+}Pilha; 
+
+
+
+
+//prototipos:
+
+// --- PROTÓTIPOS DAS FUNÇÕES ---
+char* meu_strdup(char* s);
+int n_tipos(char* s);
+void atribuir_tipos(Restaurante* r, char* tipos_cozinha);
+int parse_preco(char* s);
+Hora parse_hora_div(char* s, int pos);
+Data parse_data(char* s); 
+bool parse_bool(char* s);
+void formatar_hora(Hora* h, char* buffer);
+void formatar_data(Data* d, char* buffer);
+
+
+//Funcoes Hora ================
+
+
+Hora parse_hora(char* s){//recebo uma string s no formato hora:minuto
+
+    Hora h;  //crio uma nova hora
+
+    sscanf(s,"%d:%d", &h.hora, &h.minuto); //sscanf le a propria string e separa hora e minuto da nova hora
+
+    return h; 
+}
+
+void formatar_hora(Hora* h, char* buffer){ //vou precisar da hora e de um buffer para printar a hora formatada
+
+
+    sprintf(buffer,"%02d:%02d", h->hora,h->minuto);//sprintf "printa" o resultado dentro da string buffer, com os placeholders de hora e minuto
+}
+
+//Funcoes Data ================
+
+
+
+Data parse_data(char* s){
+
+ Data d; //crio uma nova data para returnar
+
+ sscanf(s,"%04d-%02d-%02d", &d.ano,&d.mes,&d.dia); //leio a string s e separo os placeholders
+
+ return d; 
+}
+
+void formatar_data(Data* d, char* buffer){
+    
+    sprintf(buffer,"%02d/%02d/%04d", d->dia, d->mes,d->ano); //printo na string do buffer as / com os placeholders para atrubutos da data
+
+}
+
+//================== Struct restaurante ==============================
+
+
+
+Restaurante* parse_restaurante(char* s){//nessa funcao que vou criar o restaurante a partir da string
+
+ Restaurante* r = (Restaurante*) malloc(sizeof(Restaurante));//preciso usar malloc para retornar o ponteiro para o restaurante
+
+ char partes[10][100]; 
+
+ int j = 0; //j vai percorrer a string
+
+    for(int i = 0; i < 10; i++){//a cada iteracao de i vou separar uma parte da string
+
+        int k = 0; 
+
+        for(; s[j] != '\0' && s[j] != ',';j++,k++){//k vai ser o indice da nova string e j vai ser o da string total
+
+            partes[i][k] = s[j];
+            
+        }
+
+        partes[i][k] = '\0'; //termino a nova string aqui
+        
+        if(s[j] != '\0'){j++;} //pulo a virgula aqui
+        
+    }//### Ate aqui ja separei a string em partes =======
+
+    r->id = atoi(partes[0]);
+    r->nome = meu_strdup(partes[1]);
+    r->cidade = meu_strdup(partes[2]);
+    r->capacidade = atoi(partes[3]);
+    r->avaliacao = atof(partes[4]);
+
+    r->n_tipos_de_cozinha = n_tipos(partes[5]);
+    r->tipos_de_cozinha = (char**) malloc(r->n_tipos_de_cozinha * sizeof(char*));
+    atribuir_tipos(r, partes[5]);
+
+    r->faixa_preco = parse_preco(partes[6]); 
+
+    r->horario_abertura = parse_hora_div(partes[7],1);
+    r->horario_fechamento = parse_hora_div(partes[7],2); 
+
+    r->data_abertura = parse_data(partes[8]);
+    r->aberto = parse_bool(partes[9]); 
+
+ return r; 
+}
+
+// ====== FUNCOES AUXILIARES do parse restaurante ==============
+
+char* meu_strdup(char* s) { //#####################
+    int tam = 0;
+    while(s[tam] != '\0') tam++; // conta o tamanho manual 
+    
+    char* novo = (char*) malloc((tam + 1) * sizeof(char));
+    for(int i = 0; i <= tam; i++) {
+        novo[i] = s[i]; // copia caractere por caractere
+    }
+    return novo;
+}
+
+int n_tipos(char* s){
+
+    if (s == NULL || s[0] == '\0') {//se for vazio, tratamos como zero
+        return 0;
+    }
+
+    int contador = 1;//contador vai ser o numero de ponto e virgula que separa os tipos de cozinha
+    int j = 0; //j vai percorrer o array
+
+    while (s[j] != '\0') {
+        if (s[j] == ';') {
+            contador++;
+        }
+        j++;
+    }
+
+    return contador;
+}
+
+void atribuir_tipos(Restaurante* r, char* tipos_cozinha){ //atribuir tipos de cozinha #########
+
+    int j = 0; //j vai percorrer os tipos de cozinha
+
+    for(int i = 0; i < r->n_tipos_de_cozinha; i++){//cada i vai representar um tipo de cozinha
+
+        char buffer[100]; 
+        int k = 0; //k vai percorrer o buffer
+
+        while(tipos_cozinha[j] != '\0' && tipos_cozinha[j] != ';'){ //enquanto nao encontrar o fim da string ou ; 
+
+            buffer[k] = tipos_cozinha[j]; //vou copiar para o buffer o tipo de cozinha correspondente da pos da string atual (j)
+            j++;
+            k++;
+        }
+        buffer[k] = '\0';//finaliza a string do buffer
+
+        if(tipos_cozinha[j] == ';') {j++;} //pulo o ponto e virgula se tiver; 
+
+        r->tipos_de_cozinha[i] = meu_strdup(buffer); //copia a nova string para o tipo_de_cozinha
+    }
+
+}
+
+int parse_preco(char* s){
+
+    int j = 0; //j vai percorrer a string
+    int i = 0; //i vai contar os $
+
+    while(s[j] != '\0'){
+
+        if(s[j] == '$'){i++;}//para cada $ vou incrementar em 1 o contador
+        j++;
+    
+    }
+
+    return i; 
+}
+
+Hora parse_hora_div(char* s, int pos){//recebe uma string HH:HH-HH:HH
+
+    char bufferA[100]; //vou ter dois buffers e vou escolher eles dependendo da posicao
+    char bufferB[100];
+    int a = 0;      //variavel correspondente ao indice de cada buffer
+    int b = 0; 
+    int j = 0; //j vai percorrer a string
+
+    while(s[j] != '-'){ //vou percorrer ate o -
+
+        bufferA[a] = s[j];//copiando os caracteres
+        a++;
+        j++;
+    }
+    bufferA[a] = '\0';
+    j++;
+    while(s[j] != '\0'){ //mesma coisa pra segunda parte so que ate o \0
+        bufferB[b] = s[j];
+        b++;
+        j++;
+    }
+    bufferB[b] = '\0'; 
+
+    if(pos == 1){return parse_hora(bufferA);}//agora que tenho a string separada aplico o parse_hora
+    else return parse_hora(bufferB);
+    
+}
+
+bool parse_bool(char* s){//parse bool basicamente pega a string true ou false e converte num valor booleano
+
+    if(s[0] == 'f' || s[0] == 'F'){return false;}//se a primeira letra comeca com f entao e false
+    else return true; 
+}
+//=========== FIM DAS FUNCOES AUXILIARES DO PARSE RESTAURANTE e inicio do FORMATAR RESTAURANTE =================
+
+void formatar_restaurante(Restaurante* r, char* buffer) {
+
+    // Auxiliares para transformar estruturas de Data e Hora em texto
+    char b_abertura[10], b_fechamento[10], b_data[15];
+    
+    // Chama os métodos de conversão que projetamos anteriormente
+    formatar_hora(&(r->horario_abertura), b_abertura);
+    formatar_hora(&(r->horario_fechamento), b_fechamento);
+    formatar_data(&(r->data_abertura), b_data);
+
+    // 1. Processamento das cozinhas: Monta a lista no formato [tipo1, tipo2]
+    char b_cozinhas[200] = "["; 
+    for (int i = 0; i < r->n_tipos_de_cozinha; i++) {
+        // Concatena o nome da cozinha atual ao buffer de cozinhas
+        sprintf(b_cozinhas, "%s%s", b_cozinhas, r->tipos_de_cozinha[i]);
+        
+        // Se não for o último item, adiciona a vírgula e o espaço
+        if (i < r->n_tipos_de_cozinha - 1) {
+            sprintf(b_cozinhas, "%s,", b_cozinhas);
+        }
+    }
+    sprintf(b_cozinhas, "%s]", b_cozinhas); // Fecha o colchete da lista
+
+    // 2. Processamento do Preço: Converte o nível (int) em símbolos de cifrão
+    char b_preco[10] = "";
+    for (int i = 0; i < r->faixa_preco; i++) {
+        sprintf(b_preco, "%s$", b_preco);
+    }
+
+    // 3. Montagem Final: Une todos os campos no formato de saída padrão do Verde
+    // O uso de ## como separador e %.1f para avaliação segue o enunciado do TP2
+    sprintf(buffer, "[%d ## %s ## %s ## %d ## %.1f ## %s ## %s ## %s-%s ## %s ## %s]",
+            r->id, 
+            r->nome, 
+            r->cidade, 
+            r->capacidade, 
+            r->avaliacao,
+            b_cozinhas, 
+            b_preco, 
+            b_abertura, 
+            b_fechamento, 
+            b_data,
+            r->aberto ? "true" : "false");
+}
+
+//=============== FIM DA CLASSE RESTAURANTE e INICIO COLECAO RESTAURANTE ===============================
+
+
+
+void ler_csv_colecao(Colecao_restaurantes* colecao, char* path){
+
+    FILE* arquivo = fopen(path, "r"); 
+
+    if(arquivo == NULL){
+        printf("Erro ao abrir arquivo\n");
+        return;
+    }
+
+    colecao->restaurantes = (Restaurante**)malloc(1000 * sizeof(Restaurante*)); //crio o array de arrays colecao restaurante
+    colecao->tamanho = 0;
+    
+
+    char linha[500]; //buffer para guardar linha
+
+    //pula cabecalho
+    fgets(linha,sizeof(linha),arquivo); 
+
+  
+    while(fgets(linha,sizeof(linha),arquivo) != NULL){//enquanto nao chegar no fim do arquivo,vou lendo as linhas
+
+        for(int i = 0; linha[i] != '\0';i++){ //loop para tirar um eventual /n no final da string
+            if(linha[i] == '\n' || linha[i] == '\r'){
+                linha[i] = '\0'; //substituo o \n pelo fim da string
+            }
+        }
+
+        Restaurante* novo = parse_restaurante(linha); 
+        colecao->restaurantes[colecao->tamanho] = novo; 
+
+        colecao->tamanho++;
+    }//ate aqui preenchi o array de restaurantes com todos os restaurantes
+
+}
+Colecao_restaurantes* ler_csv() {//essa funcao vai chamar a de cima
+
+    Colecao_restaurantes* c = (Colecao_restaurantes*) malloc(sizeof(Colecao_restaurantes));//crio um nova colecao restaurantes
+
+    ler_csv_colecao(c, "/tmp/restaurantes.csv"); //chamo a de cima com os parametros especificados
+    return c;
+}
+
+//==================== NOVO Funcoes para pilha ========================
+
+Pilha* criarPilha(){
+
+    Pilha* p = (Pilha*) malloc(sizeof(Pilha)); 
+    p->array = (Restaurante**) malloc(200 * sizeof(Restaurante*));
+    p->topo = 0; 
+
+    return p; 
+}
+
+void inserirFim(Pilha* p, Restaurante* r){
+
+    if(p->topo < 200 && r != NULL){
+        p->array[p->topo] = r;
+        
+        p->topo++;
+    }
+
+}
+
+void removerFim(Pilha* p){
+
+    if(p->topo == 0){
+        return; 
+    }
+
+    p->topo--;
+    Restaurante* resp = p->array[p->topo];
+
+    printf("(R)%s\n",resp->nome);
+
+}
+
+
+//================================ FUNCAO MAIN =========================================================
+
+
+int main (){
+
+
+    Colecao_restaurantes* colecao = ler_csv(); //as funcoes de cima fazem todo o trabalho, e retornam o ponteiro para colecao
+
+    Pilha* pilha = criarPilha();
+
+    int id_buscado; 
+
+    if(scanf("%d", &id_buscado) == 1){ 
+
+        while(id_buscado != -1) {
+            int i = 0;
+            // i < colecao->tamanho impede o loop de invadir memória
+            while(i < colecao->tamanho && colecao->restaurantes[i]->id != id_buscado){ i++; }
+
+            // SO INSERE SE ENCONTROU O ID (i < tamanho)
+            if(i < colecao->tamanho){
+                inserirFim(pilha, colecao->restaurantes[i]);
+            }
+
+            scanf("%d", &id_buscado);
+        }     
+    }
+
+    //============ NOVO - Operacoes de IF e RF ==================
+    int n;
+
+    if(scanf("%d", &n) == 1){
+
+        for(int i = 0; i < n; i++){ //vou fazer as n insercoes pedidas
+            char linha[20];
+            scanf("%s", linha);
+
+            if(strcmp(linha, "I") == 0){ //vou ver se e I e se for faco a insercao
+
+                int id_op;
+                scanf("%d", &id_op);// vou dar scan no id procurado
+                int j = 0; //j vai ser o indice do restaurante procurado
+            
+                while(j < colecao->tamanho && colecao->restaurantes[j]->id != id_op){ j++; }
+                
+                // INSERE SE ENCONTROU (j < tamanho)
+                if(j < colecao->tamanho){
+                    inserirFim(pilha, colecao->restaurantes[j]);
+                }
+            } else {
+                removerFim(pilha);
+            }
+        }
+    }
+
+
+    //===== print final dos restaurantes ===========
+
+    for(int i = pilha->topo - 1; i >= 0; i--){
+
+        char buffer[500]; 
+
+        formatar_restaurante(pilha->array[i],buffer);
+
+        printf("%s\n",buffer); 
+
+
+    }
+
+    // --- vou dar FREE em todos os malloc possivelmente utilizados ---
+    for (int k = 0; k < colecao->tamanho; k++) {
+
+        // Libera as strings de dentro de cada restaurante (nome, cidade, cozinhas...)
+        free(colecao->restaurantes[k]->nome);
+        free(colecao->restaurantes[k]->cidade);
+        for(int l = 0; l < colecao->restaurantes[k]->n_tipos_de_cozinha; l++) {
+            free(colecao->restaurantes[k]->tipos_de_cozinha[l]);
+        }
+        free(colecao->restaurantes[k]->tipos_de_cozinha);
+        free(colecao->restaurantes[k]); // Libera a struct do restaurante
+    }
+    free(colecao->restaurantes); // Libera o array de ponteiros
+    free(colecao); // Libera a caixa da coleção
+
+
+    return 0; 
+}
